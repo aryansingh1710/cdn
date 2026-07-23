@@ -6,25 +6,38 @@ const app = express();
 const PORT = 5001;
 const ORIGIN = "http://localhost:5000";
 
-// In-memory cache
+// In-memory Cache
 const cache = {};
+
+// Cache expiry time (30 sec)
+const TTL = 30000;
 
 app.get("/assets/:fileName", async (req, res) => {
     const { fileName } = req.params;
 
-    // Cache HIT
+    // Check if file exists in cache
     if (cache[fileName]) {
-        console.log(`✅ Cache HIT -> ${fileName}`);
 
-        res.setHeader(
-            "Content-Type",
-            cache[fileName].contentType
-        );
+        // Cache is still valid
+        if (Date.now() < cache[fileName].expiresAt) {
 
-        return res.send(cache[fileName].data);
+            console.log("✅ Cache HIT");
+
+            res.setHeader(
+                "Content-Type",
+                cache[fileName].contentType
+            );
+
+            return res.send(cache[fileName].data);
+        }
+
+        // Cache expired
+        console.log("⌛ Cache Expired");
+
+        delete cache[fileName];
     }
 
-    console.log(`❌ Cache MISS -> ${fileName}`);
+    console.log("❌ Cache MISS");
 
     try {
 
@@ -37,11 +50,16 @@ app.get("/assets/:fileName", async (req, res) => {
 
         // Store in cache
         cache[fileName] = {
+
             data: response.data,
-            contentType: response.headers["content-type"]
+
+            contentType: response.headers["content-type"],
+
+            expiresAt: Date.now() + TTL
+
         };
 
-        console.log(`📦 Stored ${fileName} in Cache`);
+        console.log("📦 Stored in Cache");
 
         res.setHeader(
             "Content-Type",
